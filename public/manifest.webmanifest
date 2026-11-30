@@ -1,0 +1,25 @@
+{
+  "name": "N.F — 노스텔지어 필름",
+  "short_name": "N.F",
+  "description": "실시간 아날로그 필름 색감, 빛샘, 그레인, 나만의 필름 레시피를 지원하는 웹 필름 카메라",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#111214",
+  "background_color": "#0b0c0e",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
