@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Camera, Sparkles, ArrowLeft } from 'lucide-react';
+import { Camera, ChevronDown, ArrowLeft } from 'lucide-react';
 import { ASPECT_RATIOS, AspectRatioId, InputSource } from '../types/film';
 import { DEMO_SCENES } from '../engine/DemoScenes';
 
@@ -7,8 +7,6 @@ interface ViewfinderProps {
   canvasRef: React.RefObject<HTMLCanvasElement>;
   aspectRatio: AspectRatioId;
   dateStampText: string | null;
-  zoom: number;
-  onToggleZoom: () => void;
   inputSource: InputSource;
   demoSceneIndex: number;
   onCycleDemoScene: () => void;
@@ -22,8 +20,6 @@ export const Viewfinder: React.FC<ViewfinderProps> = ({
   canvasRef,
   aspectRatio,
   dateStampText,
-  zoom,
-  onToggleZoom,
   inputSource,
   demoSceneIndex,
   onCycleDemoScene,
@@ -60,90 +56,98 @@ export const Viewfinder: React.FC<ViewfinderProps> = ({
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleDrop}
     >
-      <div
-        className="viewfinder-housing"
-        style={
-          ratioValue < 1
-            ? {
-                aspectRatio: String(ratioValue),
-                height: '100%',
-                width: 'auto',
-                maxWidth: '100%',
-              }
-            : {
-                aspectRatio: String(ratioValue),
-                width: '100%',
-                height: 'auto',
-                maxHeight: '100%',
-              }
-        }
-        onPointerDown={handlePointerDown}
-      >
-        <canvas ref={canvasRef} className="viewfinder-canvas" />
-
-        <div className="viewfinder-reticle">
-          <span className="vf-corner vf-tl" />
-          <span className="vf-corner vf-tr" />
-          <span className="vf-corner vf-bl" />
-          <span className="vf-corner vf-br" />
-          <span className="vf-center-cross" />
-        </div>
-
-        {focusPos && (
-          <span
-            key={focusPos.key}
-            className="vf-focus-ring"
-            style={{ left: focusPos.x, top: focusPos.y }}
-          />
-        )}
-
-        <div className="vf-top-hud">
-          {inputSource === 'demo' && (
-            <>
-              <button
-                type="button"
-                className="vf-badge-btn"
-                onClick={onCycleDemoScene}
-                title="데모 장면 변경"
-              >
-                <Sparkles size={12} />
-                <span>DEMO: {currentDemo.label}</span>
-              </button>
-              <button
-                type="button"
-                className="vf-badge-btn accent"
-                onClick={onRequestCamera}
-              >
-                <Camera size={12} />
-                <span>실시간 카메라 켜기</span>
-              </button>
-            </>
-          )}
-
-          {inputSource === 'photo' && (
+      {/* External Optical Bezel Bar — keeps photographic viewfinder completely unobstructed */}
+      <div className="vf-bezel-bar">
+        {inputSource === 'demo' && (
+          <>
             <button
               type="button"
-              className="vf-badge-btn accent"
+              className="vf-bezel-scene"
+              onClick={onCycleDemoScene}
+              title="데모 장면 변경"
+            >
+              <span className="vf-scene-dot" />
+              <span>DEMO: {currentDemo.label}</span>
+              <ChevronDown size={13} />
+            </button>
+            <button
+              type="button"
+              className="vf-bezel-cam-btn"
+              onClick={onRequestCamera}
+            >
+              <Camera size={12} />
+              <span>실시간 카메라 켜기</span>
+            </button>
+          </>
+        )}
+
+        {inputSource === 'photo' && (
+          <>
+            <span className="vf-bezel-status">GALLERY PHOTO · 보정 모드</span>
+            <button
+              type="button"
+              className="vf-bezel-cam-btn"
               onClick={onExitPhotoMode}
             >
               <ArrowLeft size={12} />
-              <span>사진 보정 중 · 돌아가기</span>
+              <span>데모로 돌아가기</span>
             </button>
-          )}
-        </div>
+          </>
+        )}
 
-        <button
-          type="button"
-          className="vf-focal-btn"
-          onClick={onToggleZoom}
-          title="렌즈 화각 전환"
+        {inputSource === 'camera' && (
+          <>
+            <span className="vf-bezel-status live">
+              <span className="vf-scene-dot live" />
+              LIVE OPTICAL FINDER
+            </span>
+            <span className="vf-bezel-sub">터치해 초점 링 확인</span>
+          </>
+        )}
+      </div>
+
+      <div className="viewfinder-stage">
+        <div
+          className="viewfinder-housing"
+          style={
+            ratioValue < 1
+              ? {
+                  aspectRatio: String(ratioValue),
+                  height: '100%',
+                  width: 'auto',
+                  maxWidth: '100%',
+                }
+              : {
+                  aspectRatio: String(ratioValue),
+                  width: '100%',
+                  height: 'auto',
+                  maxHeight: '100%',
+                }
+          }
+          onPointerDown={handlePointerDown}
         >
-          {zoom > 1.2 ? '70mm · 2x' : '35mm · 1x'}
-        </button>
+          <canvas ref={canvasRef} className="viewfinder-canvas" />
 
-        {dateStampText && <div className="vf-date-preview">{dateStampText}</div>}
+          <div className="viewfinder-reticle">
+            <span className="vf-corner vf-tl" />
+            <span className="vf-corner vf-tr" />
+            <span className="vf-corner vf-bl" />
+            <span className="vf-corner vf-br" />
+            <span className="vf-rf-patch" />
+          </div>
 
-        {shutterBlinking && <div className="shutter-curtain" />}
+          {focusPos && (
+            <span
+              key={focusPos.key}
+              className="vf-focus-ring"
+              style={{ left: focusPos.x, top: focusPos.y }}
+            />
+          )}
+
+          {dateStampText && <div className="vf-date-preview">{dateStampText}</div>}
+
+          {shutterBlinking && <div className="shutter-curtain" />}
+        </div>
       </div>
     </section>
   );

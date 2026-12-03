@@ -12,7 +12,7 @@ export const FilmDial: React.FC<FilmDialProps> = ({ stocks, selectedId, onSelect
 
   return (
     <div className="film-dial-wrap">
-      <div className="film-dial-scroll" role="listbox" aria-label="필름 스톡 선택">
+      <div className="film-bay-track" role="listbox" aria-label="필름 스톡 선택">
         {stocks.map((stock) => {
           const isSelected = stock.id === selectedId;
           return (
@@ -21,7 +21,7 @@ export const FilmDial: React.FC<FilmDialProps> = ({ stocks, selectedId, onSelect
               type="button"
               role="option"
               aria-selected={isSelected}
-              className={`film-canister ${isSelected ? 'selected' : ''}`}
+              className={`film-cartridge ${isSelected ? 'selected' : ''}`}
               style={
                 {
                   '--canister-accent': stock.accentColor,
@@ -29,11 +29,13 @@ export const FilmDial: React.FC<FilmDialProps> = ({ stocks, selectedId, onSelect
               }
               onClick={() => onSelect(stock)}
             >
-              <span className="canister-band" />
-              <span className="canister-code">{stock.code}</span>
-              <span className="canister-meta">
-                <span>{stock.isCustom ? 'MY' : `ISO ${stock.iso}`}</span>
-                <span>{stock.params.monochrome ? 'B&W' : '35mm'}</span>
+              <span className="cartridge-spool" />
+              <span className="cartridge-body">
+                <span className="cartridge-stripe" />
+                <span className="cartridge-code">{stock.code}</span>
+                <span className="cartridge-iso">
+                  {stock.isCustom ? 'CUSTOM' : `ISO ${stock.iso}`}
+                </span>
               </span>
             </button>
           );

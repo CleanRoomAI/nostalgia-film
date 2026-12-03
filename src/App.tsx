@@ -50,13 +50,13 @@ export function App() {
   const [params, setParams] = useState<FilmParams>(() => ({ ...activeStock.params }));
   const [lightLeakMode, setLightLeakMode] = useState<LightLeakMode>('off');
   const [lightLeakStrength, setLightLeakStrength] = useState<number>(0.75);
-  const [aspectRatio, setAspectRatio] = useState<AspectRatioId>('3:2');
+  const [aspectRatio, setAspectRatio] = useState<AspectRatioId>('3:4');
   const [dateStampEnabled, setDateStampEnabled] = useState<boolean>(true);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [zoom, setZoom] = useState<number>(1.0);
 
   const [inputSource, setInputSource] = useState<InputSource>('demo');
-  const [demoSceneIndex, setDemoSceneIndex] = useState<number>(0);
+  const [demoSceneIndex, setDemoSceneIndex] = useState<number>(1);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
 
   const [labOpen, setLabOpen] = useState<boolean>(false);
@@ -511,11 +511,6 @@ export function App() {
           canvasRef={canvasRef}
           aspectRatio={aspectRatio}
           dateStampText={dateText}
-          zoom={zoom}
-          onToggleZoom={() => {
-            shutterAudio.playDialClick();
-            setZoom((z) => (z > 1.2 ? 1.0 : 2.0));
-          }}
           inputSource={inputSource}
           demoSceneIndex={demoSceneIndex}
           onCycleDemoScene={() => {
@@ -532,20 +527,23 @@ export function App() {
         />
 
         <section className="bottom-deck">
-          <FilmDial
-            stocks={allStocks}
-            selectedId={activeStock.id}
-            onSelect={selectStock}
-          />
-
           <ControlStrip
             exposure={params.exposure}
+            onSetExposure={(ev) => {
+              shutterAudio.playDialClick();
+              setParams((p) => ({ ...p, exposure: ev }));
+            }}
             onStepExposure={() => {
               shutterAudio.playDialClick();
               setParams((p) => {
                 const next = Math.round((p.exposure + 0.5) * 2) / 2;
                 return { ...p, exposure: next > 2.0 ? -2.0 : next };
               });
+            }}
+            zoom={zoom}
+            onToggleZoom={() => {
+              shutterAudio.playDialClick();
+              setZoom((z) => (z > 1.2 ? 1.0 : 2.0));
             }}
             lightLeakMode={lightLeakMode}
             onCycleLightLeak={() => {
@@ -569,6 +567,12 @@ export function App() {
               shutterAudio.playDialClick();
               setLabOpen((v) => !v);
             }}
+          />
+
+          <FilmDial
+            stocks={allStocks}
+            selectedId={activeStock.id}
+            onSelect={selectStock}
           />
 
           <ShutterDeck

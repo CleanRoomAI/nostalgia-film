@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Download, Eye, HardDrive, Layers, Trash2, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  Download,
+  HardDrive,
+  Layers,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { CapturedPhoto } from '../types/film';
 import { getStorageReport, StorageReport } from '../storage/PhotoStore';
 
@@ -19,7 +27,8 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
   onNotify,
 }) => {
   const [selected, setSelected] = useState<CapturedPhoto | null>(null);
-  const [showOriginal, setShowOriginal] = useState(false);
+  const [compareMode, setCompareMode] = useState<'split' | 'film'>('split');
+  const [splitPos, setSplitPos] = useState<number>(50);
   const [report, setReport] = useState<StorageReport | null>(null);
   const [exporting, setExporting] = useState(false);
   const [stripping, setStripping] = useState(false);
@@ -61,7 +70,7 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
     try {
       await onStripOriginals();
       setSelected((prev) => (prev ? { ...prev, originalDataUrl: '' } : null));
-      setShowOriginal(false);
+      setCompareMode('film');
     } finally {
       setStripping(false);
     }
@@ -70,7 +79,7 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
   const handleDelete = (id: string) => {
     onDeletePhoto(id);
     setSelected(null);
-    setShowOriginal(false);
+    setCompareMode('split');
   };
 
   const formatTime = (ts: number) => {
@@ -92,6 +101,7 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
         : '';
 
   const hasOriginal = Boolean(selected?.originalDataUrl);
+  const isSplitActive = Boolean(selected && hasOriginal && compareMode === 'split');
 
   return (
     <div className="darkroom-overlay" role="dialog" aria-label="암실 필름 롤">
@@ -99,10 +109,10 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
         {selected ? (
           <button
             type="button"
-            className="hw-pill-btn"
+            className="chrome-pill-btn"
             onClick={() => {
               setSelected(null);
-              setShowOriginal(false);
+              setCompareMode('split');
             }}
           >
             <ArrowLeft size={13} />
@@ -111,7 +121,7 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
         ) : (
           <span className="brand-title">DARKROOM · {photos.length} FRAMES</span>
         )}
-        <button type="button" className="hw-pill-btn" onClick={onClose}>
+        <button type="button" className="chrome-pill-btn" onClick={onClose}>
           <X size={13} />
           <span>닫기</span>
         </button>
@@ -161,13 +171,40 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
       {selected ? (
         <div className="lightbox-body">
           <div className="lightbox-image-wrap">
-            <img
-              src={showOriginal && hasOriginal ? selected.originalDataUrl : selected.dataUrl}
-              alt={`${selected.stockName} 촬영본`}
-            />
-            <span className="compare-pill">
-              {showOriginal && hasOriginal ? 'ORIGINAL (원본)' : `${selected.stockCode} FILM`}
-            </span>
+            {isSplitActive ? (
+              <div className="split-compare-stage">
+                <img
+                  className="split-base-img"
+                  src={selected.dataUrl}
+                  alt={`${selected.stockName} 촬영본`}
+                />
+                <img
+                  className="split-overlay-img"
+                  src={selected.originalDataUrl}
+                  alt={`${selected.stockName} 원본`}
+                  style={{ clipPath: `inset(0 ${100 - splitPos}% 0 0)` }}
+                />
+                <div className="split-divider-line" style={{ left: `${splitPos}%` }}>
+                  <span className="split-handle-knob">◀ ▶</span>
+                </div>
+                <input
+                  type="range"
+                  className="split-range-input"
+                  aria-label="Before/After 분할 비교 슬라이더"
+                  min={0}
+                  max={100}
+                  value={splitPos}
+                  onChange={(e) => setSplitPos(Number(e.target.value))}
+                />
+                <span className="compare-pill left">ORIGINAL</span>
+                <span className="compare-pill right">{selected.stockCode} FILM</span>
+              </div>
+            ) : (
+              <>
+                <img src={selected.dataUrl} alt={`${selected.stockName} 촬영본`} />
+                <span className="compare-pill right">{selected.stockCode} FILM</span>
+              </>
+            )}
           </div>
 
           <div className="lightbox-meta">
@@ -180,17 +217,19 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
           <div className="lightbox-actions">
             <button
               type="button"
-              className={`lab-action-btn ${showOriginal && hasOriginal ? 'primary' : ''}`}
+              className={`lab-action-btn ${isSplitActive ? 'primary' : ''}`}
               disabled={!hasOriginal}
-              onClick={() => setShowOriginal((prev) => !prev)}
+              onClick={() =>
+                setCompareMode((prev) => (prev === 'split' ? 'film' : 'split'))
+              }
             >
-              <Eye size={14} />
+              <SlidersHorizontal size={14} />
               <span>
                 {!hasOriginal
                   ? '원본 정리됨'
-                  : showOriginal
-                    ? '필름 결과 보기'
-                    : '원본 비교'}
+                  : isSplitActive
+                    ? '필름 단독 보기'
+                    : '분할 비교'}
               </span>
             </button>
 
@@ -238,7 +277,8 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
               className="film-frame-card"
               onClick={() => {
                 setSelected(photo);
-                setShowOriginal(false);
+                setCompareMode(photo.originalDataUrl ? 'split' : 'film');
+                setSplitPos(50);
               }}
             >
               <div className="sprocket-row">

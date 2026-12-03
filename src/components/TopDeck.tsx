@@ -29,49 +29,61 @@ export const TopDeck: React.FC<TopDeckProps> = ({
 
   return (
     <header className="top-deck">
-      <div className="brand-plate">
-        <span className={`brand-led ${inputSource === 'camera' ? 'live' : ''}`} />
-        <span className="brand-title" title="Nostalgia Film">
-          N.F
-        </span>
+      <div className="top-left-cluster">
+        <div className="brand-plate">
+          <div className="brand-top-row">
+            <span className="brand-title" title="Nostalgia Film">
+              N.F
+            </span>
+            <span className={`brand-led ${inputSource === 'camera' ? 'live' : ''}`} />
+          </div>
+          <span className="brand-sub">MODEL II</span>
+        </div>
+
+        <div
+          className="mech-counter-dial"
+          aria-label={`프레임 카운터 ${expText}`}
+          title={`EXP ${expText}/36 · ${aspectRatio}`}
+        >
+          <span className="mech-counter-inner">{expText}</span>
+        </div>
       </div>
 
-      <div className="lcd-window" aria-label="카메라 상태 창">
-        <span>EXP {expText}/36</span>
-        <span className="lcd-divider" />
-        <span>
-          {activeStock.code}·{activeStock.iso}
-        </span>
-        <span className="lcd-divider" />
-        <span>{aspectRatio}</span>
-      </div>
+      <div className="top-right-cluster">
+        <div className="lcd-window" aria-label="카메라 필름 상태 창">
+          <span>
+            {activeStock.code} · {activeStock.iso}
+          </span>
+        </div>
 
-      <div className="top-actions">
-        <button
-          type="button"
-          className={`hw-pill-btn ${dateStampEnabled ? 'active' : ''}`}
-          onClick={onToggleDateStamp}
-          title="날짜 스탬프"
-        >
-          <Calendar size={11} />
-          <span>DATE</span>
-        </button>
-        <button
-          type="button"
-          className={`hw-pill-btn ${soundEnabled ? 'active' : ''}`}
-          onClick={onToggleSound}
-          title="셔터 사운드"
-        >
-          {soundEnabled ? <Volume2 size={12} /> : <VolumeX size={12} />}
-        </button>
-        <button
-          type="button"
-          className={`hw-pill-btn ${inputSource === 'camera' ? 'active' : ''}`}
-          onClick={onToggleInputSource}
-          title="카메라 / 데모 전환"
-        >
-          {inputSource === 'camera' ? 'CAM' : 'DEMO'}
-        </button>
+        <div className="top-toggle-group">
+          <button
+            type="button"
+            className={`chrome-pill-btn ${dateStampEnabled ? 'active' : ''}`}
+            onClick={onToggleDateStamp}
+            title="날짜 스탬프"
+          >
+            <Calendar size={10} />
+            <span>DATE</span>
+          </button>
+          <button
+            type="button"
+            className={`chrome-pill-btn icon-only ${soundEnabled ? 'active' : ''}`}
+            onClick={onToggleSound}
+            aria-label="셔터 사운드"
+            title="셔터 사운드"
+          >
+            {soundEnabled ? <Volume2 size={11} /> : <VolumeX size={11} />}
+          </button>
+          <button
+            type="button"
+            className={`chrome-pill-btn ${inputSource === 'camera' ? 'active' : ''}`}
+            onClick={onToggleInputSource}
+            title="카메라 / 데모 전환"
+          >
+            {inputSource === 'camera' ? 'CAM' : 'DEMO'}
+          </button>
+        </div>
       </div>
     </header>
   );
