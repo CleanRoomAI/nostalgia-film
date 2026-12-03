@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nf-film-v1';
+const CACHE_NAME = 'nf-film-v1.2';
 const APP_SHELL = [
   './',
   './index.html',
@@ -27,6 +27,29 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  const isDocumentOrManifest =
+    event.request.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('/index.html') ||
+    url.pathname.endsWith('/manifest.webmanifest');
+
+  // Network-First for HTML & manifest so new deployments appear immediately
+  if (isDocumentOrManifest) {
+    event.respondWith(
+      fetch(event.request, { cache: 'no-cache' })
+        .then((response) => {
+          if (response && response.status === 200 && response.type === 'basic') {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-First for immutable hashed assets and icons
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
