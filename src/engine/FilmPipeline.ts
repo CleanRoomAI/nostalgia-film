@@ -8,6 +8,7 @@ export interface RenderOptions {
   mirror: boolean;
   zoom: number;
   time: number;
+  ecoMode?: boolean;
 }
 
 const VERTEX_SHADER_SRC = `
@@ -49,6 +50,7 @@ uniform vec3 u_bwWeights;
 
 uniform float u_lightLeakMode;
 uniform float u_lightLeakStrength;
+uniform float u_ecoMode;
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -96,22 +98,35 @@ vec3 computeHalation(vec2 baseUV) {
   vec3 bloom = vec3(0.0);
   float totalWeight = 0.0;
 
-  // 8 directions across 2 radii for smooth red-orange highlight bleed
-  for (int i = 0; i < 8; i++) {
-    float angle = float(i) * 0.78539816;
-    vec2 dir = vec2(cos(angle), sin(angle));
+  if (u_ecoMode > 0.5) {
+    // Eco preview: 4 directions across 1 radius (4 texture taps) for steady mobile 60fps
+    for (int i = 0; i < 4; i++) {
+      float angle = float(i) * 1.57079633;
+      vec2 dir = vec2(cos(angle), sin(angle));
+      vec2 uv1 = clamp(baseUV + dir * 0.013, 0.0, 1.0);
+      vec3 c1 = texture2D(u_texture, uv1).rgb;
+      float h1 = smoothstep(0.74, 1.0, luma(c1));
+      bloom += c1 * h1;
+      totalWeight += 1.0;
+    }
+  } else {
+    // Full quality: 8 directions across 2 radii (16 texture taps)
+    for (int i = 0; i < 8; i++) {
+      float angle = float(i) * 0.78539816;
+      vec2 dir = vec2(cos(angle), sin(angle));
 
-    vec2 uv1 = clamp(baseUV + dir * 0.008, 0.0, 1.0);
-    vec2 uv2 = clamp(baseUV + dir * 0.021, 0.0, 1.0);
+      vec2 uv1 = clamp(baseUV + dir * 0.008, 0.0, 1.0);
+      vec2 uv2 = clamp(baseUV + dir * 0.021, 0.0, 1.0);
 
-    vec3 c1 = texture2D(u_texture, uv1).rgb;
-    vec3 c2 = texture2D(u_texture, uv2).rgb;
+      vec3 c1 = texture2D(u_texture, uv1).rgb;
+      vec3 c2 = texture2D(u_texture, uv2).rgb;
 
-    float h1 = smoothstep(0.74, 1.0, luma(c1));
-    float h2 = smoothstep(0.74, 1.0, luma(c2));
+      float h1 = smoothstep(0.74, 1.0, luma(c1));
+      float h2 = smoothstep(0.74, 1.0, luma(c2));
 
-    bloom += c1 * h1 * 0.65 + c2 * h2 * 0.35;
-    totalWeight += 1.0;
+      bloom += c1 * h1 * 0.65 + c2 * h2 * 0.35;
+      totalWeight += 1.0;
+    }
   }
 
   bloom /= max(totalWeight, 1.0);
@@ -347,6 +362,7 @@ export class FilmPipeline {
       'u_bwWeights',
       'u_lightLeakMode',
       'u_lightLeakStrength',
+      'u_ecoMode',
     ];
     for (const name of uniformNames) {
       this.uniforms[name] = gl.getUniformLocation(program, name);
@@ -397,6 +413,7 @@ export class FilmPipeline {
 
     gl.uniform1f(this.uniforms.u_lightLeakMode, leakModeToFloat(options.lightLeakMode));
     gl.uniform1f(this.uniforms.u_lightLeakStrength, options.lightLeakStrength);
+    gl.uniform1f(this.uniforms.u_ecoMode, options.ecoMode ? 1 : 0);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -422,8 +439,8 @@ export class FilmPipeline {
     exportCanvas.height = outH;
     const tempPipeline = new FilmPipeline(exportCanvas);
 
-    // 1. Processed film frame
-    tempPipeline.render(source, sourceW, sourceH, options);
+    // 1. Processed film frame (always full 16-tap halation quality)
+    tempPipeline.render(source, sourceW, sourceH, { ...options, ecoMode: false });
     const compCanvas = document.createElement('canvas');
     compCanvas.width = outW;
     compCanvas.height = outH;

@@ -17,7 +17,7 @@ import {
 import { FilmPipeline } from './engine/FilmPipeline';
 import { DEMO_SCENES, DemoSceneRenderer } from './engine/DemoScenes';
 import { shutterAudio } from './engine/ShutterAudio';
-import { deletePhoto, getAllPhotos, savePhoto } from './storage/PhotoStore';
+import { deletePhoto, getAllPhotos, savePhoto, stripAllOriginals } from './storage/PhotoStore';
 import { TopDeck } from './components/TopDeck';
 import { Viewfinder } from './components/Viewfinder';
 import { FilmDial } from './components/FilmDial';
@@ -183,11 +183,47 @@ export function App() {
 
     let rafId = 0;
     const startTime = performance.now();
+    let lastFrameMs = startTime;
+    let emaFrameMs = 16.7;
+    let ecoMode =
+      typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 2;
+    let slowFrames = 0;
+    let fastFrames = 0;
 
     const frame = (now: number) => {
+      const dt = now - lastFrameMs;
+      lastFrameMs = now;
+      if (dt > 0 && dt < 250) {
+        emaFrameMs = emaFrameMs * 0.85 + dt * 0.15;
+      }
+
       const state = renderStateRef.current;
+      if (state.params.halation > 0.01) {
+        if (!ecoMode && emaFrameMs > 28) {
+          slowFrames += 1;
+          fastFrames = 0;
+          if (slowFrames >= 24) {
+            ecoMode = true;
+            slowFrames = 0;
+          }
+        } else if (ecoMode && emaFrameMs < 18) {
+          fastFrames += 1;
+          slowFrames = 0;
+          if (fastFrames >= 45) {
+            ecoMode = false;
+            fastFrames = 0;
+          }
+        } else {
+          slowFrames = 0;
+          fastFrames = 0;
+        }
+      } else {
+        slowFrames = 0;
+        fastFrames = 0;
+      }
+
       const targetAspect = ASPECT_RATIOS[state.aspectRatio];
-      const desiredW = 720;
+      const desiredW = ecoMode ? 540 : 720;
       const desiredH = Math.round(desiredW / targetAspect);
       if (canvas.width !== desiredW || canvas.height !== desiredH) {
         canvas.width = desiredW;
@@ -230,6 +266,7 @@ export function App() {
           mirror,
           zoom: state.zoom,
           time: elapsed,
+          ecoMode,
         });
       }
 
@@ -298,6 +335,7 @@ export function App() {
         mirror,
         zoom,
         time: performance.now() * 0.001,
+        ecoMode: false,
       },
       dateText
     );
@@ -316,8 +354,14 @@ export function App() {
       dateStamp: dateText,
     };
 
-    await savePhoto(photo);
-    setPhotos((prev) => [photo, ...prev]);
+    try {
+      await savePhoto(photo);
+      setPhotos((prev) => [photo, ...prev]);
+    } catch {
+      showToast(
+        '저장 공간이 부족해 저장에 실패했습니다. 암실에서 사진을 기기로 내보낸 뒤 원본을 정리해 주세요.'
+      );
+    }
   }, [
     activeStock,
     aspectRatio,
@@ -328,6 +372,7 @@ export function App() {
     lightLeakStrength,
     params,
     photos.length,
+    showToast,
     zoom,
   ]);
 
@@ -423,6 +468,16 @@ export function App() {
     await deletePhoto(id);
     setPhotos((prev) => prev.filter((p) => p.id !== id));
   };
+
+  const handleStripOriginals = useCallback(async () => {
+    const { strippedCount, freedBytes } = await stripAllOriginals();
+    if (strippedCount > 0) {
+      setPhotos((prev) => prev.map((p) => ({ ...p, originalDataUrl: '' })));
+      showToast(
+        `비교용 원본 ${strippedCount}장을 정리해 약 ${(freedBytes / (1024 * 1024)).toFixed(1)} MB를 확보했습니다.`
+      );
+    }
+  }, [showToast]);
 
   const dateText = dateStampEnabled ? formatQuartzDate() : null;
 
@@ -559,6 +614,8 @@ export function App() {
             photos={photos}
             onClose={() => setDarkroomOpen(false)}
             onDeletePhoto={handleDeletePhoto}
+            onStripOriginals={handleStripOriginals}
+            onNotify={showToast}
           />
         )}
 

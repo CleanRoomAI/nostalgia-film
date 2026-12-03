@@ -1,26 +1,70 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Download, Eye, Trash2, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Download, Eye, HardDrive, Layers, Trash2, X } from 'lucide-react';
 import { CapturedPhoto } from '../types/film';
+import { getStorageReport, StorageReport } from '../storage/PhotoStore';
 
 interface DarkroomModalProps {
   photos: CapturedPhoto[];
   onClose: () => void;
   onDeletePhoto: (id: string) => void;
+  onStripOriginals: () => Promise<void>;
+  onNotify?: (msg: string) => void;
 }
 
 export const DarkroomModal: React.FC<DarkroomModalProps> = ({
   photos,
   onClose,
   onDeletePhoto,
+  onStripOriginals,
+  onNotify,
 }) => {
   const [selected, setSelected] = useState<CapturedPhoto | null>(null);
   const [showOriginal, setShowOriginal] = useState(false);
+  const [report, setReport] = useState<StorageReport | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [stripping, setStripping] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getStorageReport(photos).then((nextReport) => {
+      if (active) setReport(nextReport);
+    });
+    return () => {
+      active = false;
+    };
+  }, [photos]);
 
   const handleDownload = (photo: CapturedPhoto) => {
     const link = document.createElement('a');
     link.href = photo.dataUrl;
     link.download = `NF_${photo.stockCode}_${String(photo.frameNumber).padStart(2, '0')}.jpg`;
     link.click();
+  };
+
+  const handleExportAll = () => {
+    if (photos.length === 0 || exporting) return;
+    setExporting(true);
+    photos.forEach((photo, idx) => {
+      window.setTimeout(() => {
+        handleDownload(photo);
+        if (idx === photos.length - 1) {
+          setExporting(false);
+        }
+      }, idx * 220);
+    });
+    onNotify?.(`필름 ${photos.length}장 내보내기를 시작했습니다.`);
+  };
+
+  const handleStrip = async () => {
+    if (!report || report.originalCount === 0 || stripping) return;
+    setStripping(true);
+    try {
+      await onStripOriginals();
+      setSelected((prev) => (prev ? { ...prev, originalDataUrl: '' } : null));
+      setShowOriginal(false);
+    } finally {
+      setStripping(false);
+    }
   };
 
   const handleDelete = (id: string) => {
@@ -37,6 +81,17 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
       d.getMinutes()
     ).padStart(2, '0')}`;
   };
+
+  const totalMb = ((report?.totalBytes ?? 0) / (1024 * 1024)).toFixed(1);
+  const originalCount = report?.originalCount ?? 0;
+  const levelClass =
+    report?.level === 'critical'
+      ? 'is-critical'
+      : report?.level === 'warn'
+        ? 'is-warn'
+        : '';
+
+  const hasOriginal = Boolean(selected?.originalDataUrl);
 
   return (
     <div className="darkroom-overlay" role="dialog" aria-label="암실 필름 롤">
@@ -62,15 +117,56 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
         </button>
       </div>
 
+      {!selected && (
+        <div className={`darkroom-storage-bar ${levelClass}`}>
+          <div className="darkroom-storage-top">
+            <span className="darkroom-storage-meta">
+              <HardDrive size={12} />
+              <span>
+                저장 약 {totalMb} MB · {photos.length}장
+                {originalCount > 0 ? ` (원본 ${originalCount}장 포함)` : ''}
+              </span>
+            </span>
+            <div className="darkroom-storage-actions">
+              <button
+                type="button"
+                className="darkroom-mini-btn"
+                disabled={photos.length === 0 || exporting}
+                onClick={handleExportAll}
+              >
+                <Download size={11} />
+                <span>{exporting ? '내보내는 중...' : '전체 내보내기'}</span>
+              </button>
+              <button
+                type="button"
+                className="darkroom-mini-btn"
+                disabled={originalCount === 0 || stripping}
+                onClick={handleStrip}
+              >
+                <Layers size={11} />
+                <span>{stripping ? '정리 중...' : '원본 정리'}</span>
+              </button>
+            </div>
+          </div>
+          <p className="darkroom-storage-note">
+            {report?.level === 'critical'
+              ? '저장 용량이 많이 찼습니다. iOS Safari에서 정리되기 전에 전체 내보내기와 원본 정리를 권장합니다.'
+              : report?.level === 'warn'
+                ? '필름이 쌓여 용량이 늘어나고 있습니다. 중요한 컷은 기기 사진첩에 저장해 두세요.'
+                : 'iOS Safari는 용량 압박 시 임시 저장 데이터를 정리할 수 있어 중요한 컷은 기기 저장을 권장합니다.'}
+          </p>
+        </div>
+      )}
+
       {selected ? (
         <div className="lightbox-body">
           <div className="lightbox-image-wrap">
             <img
-              src={showOriginal ? selected.originalDataUrl : selected.dataUrl}
+              src={showOriginal && hasOriginal ? selected.originalDataUrl : selected.dataUrl}
               alt={`${selected.stockName} 촬영본`}
             />
             <span className="compare-pill">
-              {showOriginal ? 'ORIGINAL (원본)' : `${selected.stockCode} FILM`}
+              {showOriginal && hasOriginal ? 'ORIGINAL (원본)' : `${selected.stockCode} FILM`}
             </span>
           </div>
 
@@ -84,11 +180,18 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
           <div className="lightbox-actions">
             <button
               type="button"
-              className={`lab-action-btn ${showOriginal ? 'primary' : ''}`}
+              className={`lab-action-btn ${showOriginal && hasOriginal ? 'primary' : ''}`}
+              disabled={!hasOriginal}
               onClick={() => setShowOriginal((prev) => !prev)}
             >
               <Eye size={14} />
-              <span>{showOriginal ? '필름 결과 보기' : '원본 비교'}</span>
+              <span>
+                {!hasOriginal
+                  ? '원본 정리됨'
+                  : showOriginal
+                    ? '필름 결과 보기'
+                    : '원본 비교'}
+              </span>
             </button>
 
             <button
@@ -119,7 +222,7 @@ export const DarkroomModal: React.FC<DarkroomModalProps> = ({
             alignItems: 'center',
             justifyContent: 'center',
             gap: 8,
-            color: 'var(--ivory-muted)',
+            color: 'var(--espresso-muted)',
             fontSize: 13,
           }}
         >

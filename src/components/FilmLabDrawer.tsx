@@ -14,7 +14,7 @@ interface FilmLabDrawerProps {
   onClose: () => void;
 }
 
-const ACCENT_SWATCHES = ['#f59e0b', '#ef4444', '#22c55e', '#38bdf8', '#c084fc', '#e4e4e7'];
+const ACCENT_SWATCHES = ['#d94e28', '#e8a848', '#16a34a', '#0284c7', '#9333ea', '#1d1b18'];
 
 interface SliderDef {
   key: keyof Pick<
@@ -133,6 +133,17 @@ export const FilmLabDrawer: React.FC<FilmLabDrawerProps> = ({
             value={recipeName}
             onChange={(e) => setRecipeName(e.target.value)}
           />
+          <button
+            type="submit"
+            className="lab-action-btn primary"
+            disabled={!recipeName.trim()}
+          >
+            <Save size={13} />
+            <span>저장</span>
+          </button>
+        </form>
+
+        <div className="lab-btn-row">
           <div className="color-swatches">
             {ACCENT_SWATCHES.map((hex) => (
               <button
@@ -145,31 +156,22 @@ export const FilmLabDrawer: React.FC<FilmLabDrawerProps> = ({
               />
             ))}
           </div>
-          <button
-            type="submit"
-            className="lab-action-btn primary"
-            disabled={!recipeName.trim()}
-          >
-            <Save size={13} />
-            <span>저장</span>
-          </button>
-        </form>
-
-        <div className="lab-btn-row">
-          <button type="button" className="lab-action-btn" onClick={onReset}>
-            <RotateCcw size={13} />
-            <span>초기화</span>
-          </button>
-          {activeStock.isCustom && (
-            <button
-              type="button"
-              className="lab-action-btn danger"
-              onClick={() => onDeleteRecipe(activeStock.id)}
-            >
-              <Trash2 size={13} />
-              <span>레시피 삭제</span>
+          <div className="lab-btn-group">
+            <button type="button" className="lab-action-btn" onClick={onReset}>
+              <RotateCcw size={13} />
+              <span>초기화</span>
             </button>
-          )}
+            {activeStock.isCustom && (
+              <button
+                type="button"
+                className="lab-action-btn danger"
+                onClick={() => onDeleteRecipe(activeStock.id)}
+              >
+                <Trash2 size={13} />
+                <span>레시피 삭제</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

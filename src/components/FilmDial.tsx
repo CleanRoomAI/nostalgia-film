@@ -25,7 +25,6 @@ export const FilmDial: React.FC<FilmDialProps> = ({ stocks, selectedId, onSelect
               style={
                 {
                   '--canister-accent': stock.accentColor,
-                  background: stock.canisterBg,
                 } as React.CSSProperties
               }
               onClick={() => onSelect(stock)}
